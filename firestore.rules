@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Historial de productos consultados: solo el dueño lo lee y escribe
+    match /users/{uid}/history/{code} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && code.size() <= 32
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 200
+        && request.resource.data.verdict in ['evitar', 'moderacion', 'bien', 'sin-datos']
+        && request.resource.data.seals is list
+        && request.resource.data.seals.size() <= 5;
+    }
+  }
+}
