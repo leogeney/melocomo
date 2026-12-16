@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { useAuth } from "./hooks/useAuth";
 import { useHistory } from "./hooks/useHistory";
 import { useCatalog } from "./hooks/useCatalog";
+import { useShoppingList } from "./hooks/useShoppingList";
 import { analyze } from "./lib/analyze";
 import { verdictFromSeals, type CatalogItem } from "./lib/catalog";
 import { displayName, getProduct, OFFLINE, type Product } from "./lib/off";
@@ -9,6 +10,7 @@ import { CatalogBrowser } from "./components/CatalogBrowser";
 import { CatalogDetail } from "./components/CatalogDetail";
 import { Pack } from "./components/Pack";
 import { ProductDetail } from "./components/ProductDetail";
+import { ShoppingList } from "./components/ShoppingList";
 import { VerdictBadge } from "./components/VerdictBadge";
 
 const Scanner = lazy(() => import("./components/Scanner").then((m) => ({ default: m.Scanner })));
@@ -22,6 +24,8 @@ export default function App() {
   const history = useHistory(user?.uid);
   const { items, error } = useCatalog();
   const byId = useMemo(() => new Map((items ?? []).map((it) => [it.id, it])), [items]);
+  const list = useShoppingList();
+  const listed = useMemo(() => list.codes.map((c) => byId.get(c)).filter((x): x is CatalogItem => Boolean(x)), [list.codes, byId]);
   const [view, setView] = useState<View>(null);
   // Tres ejemplos conocidos para la portada: uno por veredicto
   const showcase = useMemo(() => {
@@ -123,9 +127,16 @@ export default function App() {
         {notice && !view && <p className="notice">{notice}</p>}
 
         {view?.kind === "catalog" ? (
-          <CatalogDetail item={view.item} onBack={back} />
+          <CatalogDetail
+            item={view.item}
+            items={items}
+            saved={list.codes.includes(view.item.id)}
+            onSave={() => list.toggle(view.item.id)}
+            onBack={back}
+            onOpen={openItem}
+          />
         ) : view?.kind === "off" ? (
-          <ProductDetail product={view.product} onBack={back} onOpen={(p) => openCode(p.code)} />
+          <ProductDetail product={view.product} items={items} onBack={back} onOpen={openItem} />
         ) : (
           <>
             <section className="hero">
@@ -156,6 +167,10 @@ export default function App() {
                 </div>
               )}
             </section>
+
+            {listed.length > 0 && !term && (
+              <ShoppingList items={listed} onOpen={openItem} onRemove={list.toggle} onClear={list.clear} />
+            )}
 
             {history.items.length > 0 && !term && (
               <section className="history">

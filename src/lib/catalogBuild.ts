@@ -143,12 +143,16 @@ export function isFood(name: string, storeCat = ""): boolean {
   return !/detergente|jabon|limpia|desinfect|blanqueador|suavizante|lavaloza|papel higien|servillet|toalla|pañal|panal|panito|pañito|shampoo|champu|acondicionador|crema dental|cepillo|desodorante|afeitar|toallita|protector solar|bloqueador|maquillaje|perfum|colonia|mascota|perro|gato|concentrado para|arena para|insectic|ambientador|bolsa de basura|papel aluminio|vinilpel|encendedor|vela|pila|bombillo|cerveza|aguardiente|whisky|vino |\bron\b|vodka|tequila|licor|cigarr|vapeador|preservativo|condon|algodon|copito|tampon|esponja|guante|trapero|escoba|recogedor|desechable|pitillo|marcador|cuaderno|juguete|pompon|matera|abono|resaltador|pelikan|balanza|textmarker|termo|lonchera|recipiente|tupper/.test(t) && !/(^|[^a-z])(flor|flores|rosas|bouquet)($|[^a-z])/.test(t);
 }
 
+/** Tamaños imposibles que publican las tiendas ("1 ml", "0 g"): mejor no mostrarlos */
+export const badSize = (q: string) => /^[0-4] (g|ml)$/.test(q);
+
 /** Alimentos naturales o de un ingrediente (no llevan sellos). Solo mira el nombre. */
 export function isNatural(name: string): boolean {
   const t = low(name);
   if (/sabor|saboriz|azucarad|con azucar|endulz|relleno|rellena|cubiert|frito|frita|apanad|marinad|adobad|ahumad|condimentad|en salsa|preparad|con queso|bbq|picante|enchilad|caramel|chocolat|miel|light|zero|0 ?%|oriental|cazuel|con pollo|instantane|capuchino/.test(t)) return false;
   if (/galleta|snack|chips|ponque|bebida|jugo|zumo|nectar|gaseosa|refresco|yogur|postre|gelatina|pan |tostada|tortilla|cereal|salsa|sopa|crema |mezcla|premezcla|combo|torta|papas |kumis|helado/.test(t)) return false;
   if (/(^|[^a-z])(queso|quesito|yogur|yogurt|kumis|arequipe)([^a-z]|$)|con sal([^a-z]|$)/.test(t)) return false;
+  if (/sorpresa|gominola|salchich|jamon|mortadela|chorizo|tocineta|hamburguesa|nugget|inulina|blueberry|de pascua|huevos? (de )?(crema|caramelo|azucar)/.test(t)) return false;
   if (/hummus|untable|\bdip\b|guacamole|pate|paté/.test(t)) return false;
   if (/(^|[^a-z])agua([^a-z]|$)/.test(t) && /fruto|limon|manzana|maracuya|fresa|mora|uva|mandarina|naranja|lima|toronja|durazno|frambuesa|coco|aloe|ginger|aranc|tonica|panela|cereza|granada|clementina|melograno|narnj|limonata|sabor/.test(t)) return false;
   if (/chai|cereal|granola|aguapanela|enlatad|lata|en aceite|en agua|atun|sardina|arenque|rellen/.test(t)) return false;
@@ -195,12 +199,21 @@ export function estimateSeals(name: string): SealKey[] | null {
   if (has(w("papas|chips|platanitos|nachos|chicharron|chicharrin|todito|detodito|cheetos|doritos|tostacos|boliqueso|pasabocas|choclitos|tostitos|yupi|rosquitas|natuchips|margarita|super ricas|tocineta yupi|crispetas"))) return ["sodio", "saturadas"];
   if (has(w("salchicha|salchichas|jamon|mortadela|chorizo|chorizos|salchichon|tocineta|salami|butifarra|carnes frias|pepperoni|morcilla"))) return ["sodio", "saturadas"];
   if (has(w("cereal|cereales|granola|zucaritas|chocapic|froot loops|flips|choco krispis|barra de cereal|barras de cereal|barra energetica")) && !has(w("hojuelas de avena|avena en hojuelas|sin azucar"))) return sweet(["azucares"]);
-  if (has(w("yogur|yogurt|yogures|kumis|bebida lactea|avena|leche saborizada|leche chocolatada|kefir|postre|pudin|gelatina")) && !has(w("natural|sin azucar|griego natural|en hojuelas"))) return sweet(["azucares"]);
+  if (has(w("yogur|yogurt|yogures|kumis|bebida lactea|avena|leche saborizada|leche chocolatada|kefir|postre|pudin|gelatina")) && !has(w("natural|sin azucar|griego natural|hojuelas"))) return sweet(["azucares"]);
   if (has(w("salsa de tomate|ketchup|salsa bbq|salsa barbacoa|salsa rosada|salsa teriyaki|salsa agridulce"))) return ["azucares", "sodio"];
   if (has(w("mayonesa|salsa|salsas|caldo|caldos|caldo en cubos|sazonador|adobo|sopa|sopas|ramen|salsa de soya"))) return ["sodio"];
   if (has(w("mantequilla|margarina|esparcible|crema de leche"))) return ["saturadas"];
   if (has(w("queso|quesos|quesito")) && !has(w("crema|cottage|ricotta"))) return ["sodio", "saturadas"];
   return null;
+}
+
+/**
+ * Datos que se contradicen: la tabla dice "sin sellos", pero ese tipo de producto casi siempre los lleva
+ * (gaseosas, energizantes, pasabocas…). Open Food Facts es colaborativa y tiene fichas mal cargadas;
+ * ante la duda no se dice "buena opción", se pide revisar el empaque.
+ */
+export function isDoubtful(name: string, seals: SealKey[]): boolean {
+  return seals.length === 0 && (estimateSeals(name)?.length ?? 0) > 0;
 }
 
 const SEAL_KEYS: SealKey[] = ["azucares", "sodio", "saturadas", "trans", "edulcorantes"];
@@ -293,7 +306,7 @@ export function buildCatalog(stores: StoreData[], offSeals: Record<string, SealK
         id,
         n: name,
         b: titleCase(p.b ?? ""),
-        q: size,
+        q: badSize(size) ? "" : size,
         c,
         st: [store],
         s: [],
@@ -331,10 +344,13 @@ export function buildCatalog(stores: StoreData[], offSeals: Record<string, SealK
         src = "estimado";
       }
     }
+    // Tabla o estimación que contradice el tipo de producto: mejor "sin datos" que un "buena opción" falso
+    const duda = (src === "analisis" || src === "estimado") && isDoubtful(it.n, seals ?? []);
+    if (duda) src = null;
     const { _d1, _cat, ...rest } = it;
     void _d1;
     void _cat;
-    out.push({ ...rest, s: seals ?? [], src, ...(offSeals[it.id] ? { off: 1 as const } : {}) });
+    out.push({ ...rest, s: seals ?? [], src, ...(duda ? { duda: 1 as const } : {}), ...(offSeals[it.id] ? { off: 1 as const } : {}) });
   }
   return out.sort((a, b) => a.c.localeCompare(b.c) || a.n.localeCompare(b.n));
 }

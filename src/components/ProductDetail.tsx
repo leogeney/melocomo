@@ -1,41 +1,30 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { analyze, type Finding } from "../lib/analyze";
-import { betterAlternatives, displayName, type Product } from "../lib/off";
+import type { CatalogItem } from "../lib/catalog";
+import { guard } from "../lib/guard";
+import { appCategory } from "../lib/catalogBuild";
+import { displayName, type Product } from "../lib/off";
 import { Poster } from "./Poster";
-import { VerdictBadge } from "./VerdictBadge";
 import { AdviceCard } from "./AdviceCard";
-import { Pack } from "./Pack";
+import { Alternatives } from "./Alternatives";
 
 interface Props {
   product: Product;
+  items: CatalogItem[] | null;
   onBack: () => void;
-  onOpen: (p: Product) => void;
+  onOpen: (it: CatalogItem) => void;
 }
 
 const ORDER: Record<Finding["level"], number> = { alto: 0, medio: 1, bajo: 2 };
 
-export function ProductDetail({ product: p, onBack, onOpen }: Props) {
-  const a = useMemo(() => analyze(p), [p]);
-  const [alts, setAlts] = useState<Product[] | null>(null);
-  const [altLoading, setAltLoading] = useState(false);
-  const [altError, setAltError] = useState<string | null>(null);
+export function ProductDetail({ product: p, items, onBack, onOpen }: Props) {
+  const a = useMemo(() => guard(analyze(p), displayName(p)), [p]);
+  const asItem = useMemo(() => ({ id: p.code, n: displayName(p), c: appCategory(displayName(p)), st: [] }), [p]);
 
   const bad = a.findings.filter((f) => !f.good && f.level !== "bajo").sort((x, y) => ORDER[x.level] - ORDER[y.level]);
   const good = a.findings.filter((f) => f.good || f.level === "bajo");
   const n = p.nutriments ?? {};
   const ingredients = p.ingredients_text_es || p.ingredients_text;
-
-  async function loadAlts() {
-    setAltLoading(true);
-    setAltError(null);
-    try {
-      setAlts(await betterAlternatives(p));
-    } catch (e) {
-      setAltError((e as Error).message);
-    } finally {
-      setAltLoading(false);
-    }
-  }
 
   const row = (label: string, v: number | undefined, unit: string, mult = 1) =>
     v === undefined ? null : (
@@ -128,29 +117,7 @@ export function ProductDetail({ product: p, onBack, onOpen }: Props) {
         )}
       </div>
 
-      <section className="alts">
-        <h3>Alternativas más sanas</h3>
-        {!alts && (
-          <button onClick={loadAlts} disabled={altLoading}>
-            {altLoading ? "Buscando…" : "Buscar productos parecidos con Nutri-Score A o B"}
-          </button>
-        )}
-        {altError && <p className="error">{altError}</p>}
-        {alts && alts.length === 0 && <p className="muted">No encontramos alternativas en esta categoría.</p>}
-        {alts && alts.length > 0 && (
-          <ul className="alt-list">
-            {alts.map((x) => (
-              <li key={x.code}>
-                <button className="alt" onClick={() => onOpen(x)}>
-                  <span className="thumb pack-bg"><Pack name={displayName(x)} size={44} /></span>
-                  <span>{displayName(x)}</span>
-                  <VerdictBadge verdict={analyze(x).verdict} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Alternatives item={asItem} verdict={a.verdict} items={items} onOpen={onOpen} />
 
       <p className="disclaimer">
         Análisis automático con los límites de los sellos de advertencia (Res. 810 de 2021 y 2492 de 2022 de Minsalud) y las recomendaciones

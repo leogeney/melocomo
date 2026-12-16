@@ -1,0 +1,6 @@
+{
+  "_nota": "Revisado a mano el 18/10/2026 comparando el resultado de cada modelo. 'u2net': el modelo por defecto (isnet) recorta mal ese empaque. 'original': ningún modelo recorta bien (bolsas brillantes, fotos con mano); se usa la foto original centrada sobre blanco. 'excluir': la foto no sirve.",
+  "u2net": ["7702189045720", "7701101247266", "7702011021939", "7702129010634", "7707365170623", "7702103080585", "7702103668349"],
+  "original": ["7702025103829", "7702025186440", "7702189053770", "7702189053794", "7702914594462", "7705326073891", "7702001101474", "7702024046554", "7702993031292", "7705525010123", "7898024397861"],
+  "excluir": ["7702090020847"]
+}

@@ -231,17 +231,6 @@ export async function getProduct(code: string, signal?: AbortSignal): Promise<Pr
   }
 }
 
-/** Alternativas con Nutri-Score A o B: de la categoría más específica a la más general, en Colombia. */
-export async function betterAlternatives(p: Product, signal?: AbortSignal): Promise<Product[]> {
-  const cats = [...(p.categories_tags ?? [])].filter((c) => c.startsWith("en:")).reverse();
-  for (const cat of cats) {
-    const q = `categories_tags:"${cat}" AND countries_tags:"en:colombia" AND nutriscore_grade:(a OR b)`;
-    const r = (await salSearch(q, 24, signal, "-unique_scans_n")).filter((x) => x.code !== p.code && hasPhoto(x) && hasNutrition(x));
-    if (r.length >= 2 || cat === cats[cats.length - 1]) return r.slice(0, 8);
-  }
-  return [];
-}
-
 /**
  * El buscador no trae ingredientes, aditivos ni NOVA, que hacen falta para los sellos
  * (edulcorantes, azúcar añadido…). Pide la ficha completa de cada producto, 3 a la vez.

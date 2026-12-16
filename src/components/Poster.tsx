@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Seal, Verdict } from "../lib/analyze";
 import { Pack } from "./Pack";
 import { SealRow } from "./Seals";
+import { ShareButton } from "./ShareButton";
 
 const WORD: Record<Verdict, string> = {
   evitar: "Mejor no",
@@ -20,6 +21,9 @@ interface Props {
   summary: string;
   seals: Seal[];
   onBack: () => void;
+  /** Está en la lista de mercado (undefined: no se puede guardar) */
+  saved?: boolean;
+  onSave?: () => void;
   children?: ReactNode;
 }
 
@@ -27,7 +31,7 @@ interface Props {
  * Cabecera de la ficha: el veredicto ocupa toda la pantalla con su color y los sellos
  * caen como estampados. Pensada para verse bien en un video vertical.
  */
-export function Poster({ name, brand, category, meta, verdict, headline, summary, seals, onBack, children }: Props) {
+export function Poster({ name, brand, category, meta, verdict, headline, summary, seals, onBack, saved, onSave, children }: Props) {
   return (
     <header className={`poster p-${verdict}`}>
       <button className="back" onClick={onBack}>
@@ -56,6 +60,14 @@ export function Poster({ name, brand, category, meta, verdict, headline, summary
       <SealRow seals={seals} stamp />
 
       <p className="poster-sum">{summary}</p>
+      <div className="poster-actions">
+        {onSave && (
+          <button className={`pill${saved ? " on" : ""}`} aria-pressed={saved} onClick={onSave}>
+            {saved ? "En mi lista" : "Agregar a mi lista"}
+          </button>
+        )}
+        <ShareButton name={name} word={WORD[verdict]} />
+      </div>
       {children}
     </header>
   );

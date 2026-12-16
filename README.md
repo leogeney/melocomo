@@ -1,15 +1,20 @@
 # ¿Me lo como?
 
+**Pruébala: https://leogeney.github.io/melocomo/**
+
 Analizador de productos empacados de Colombia. Buscas por nombre (filtra mientras escribes) o escaneas el código de barras, y te dice:
 
 - Cuánto azúcar, sodio, grasas saturadas y trans tiene, por 100 g y por porción.
 - Qué **sellos de advertencia** le corresponden según la Res. 810 de 2021 y la Res. 2492 de 2022 (Minsalud).
 - Por qué es dañino en exceso y qué % del máximo diario aporta (recomendaciones OMS, adulto).
 - Un veredicto: **Buena opción**, **De vez en cuando** o **Evitar**.
-- Alternativas más sanas de la misma categoría (Nutri-Score A o B).
+- **Alternativas del mismo tipo** que sí son "buena opción", solo con datos reales (nunca con sellos estimados).
+- **Mi lista de mercado**, con un resumen de qué tan sano va el carrito. Se guarda en el navegador, sin cuenta.
+- Corrige errores de escritura ("choclate") y acepta marcas pegadas ("cocacola").
+- **Se instala en el celular y funciona sin internet** después de abrirla una vez.
 - **Consejos con IA** en cada producto (Gemini vía Firebase AI Logic): cuándo y cuánto comerlo, cómo compensar y una alternativa más sana. Sin IA configurada, la app da consejos armados con reglas a partir del análisis.
 - **Catálogo de D1, Éxito y Olímpica** con buscador instantáneo y filtros por categoría, tienda y veredicto.
-- Historial de productos consultados por usuario (Firestore, con Google).
+- Historial de productos consultados: en el navegador, o en Firestore si se configura Firebase y la persona entra con Google.
 
 Datos: [Open Food Facts](https://world.openfoodfacts.org) (base abierta, filtrada a productos vendidos en Colombia). La búsqueda usa su buscador nuevo (search.openfoodfacts.org) a través de `/offsearch`: en local lo resuelve el proxy de `vite.config.ts` y en producción la función de `functions/`. La consulta por código de barras va directo a la API.
 
@@ -32,10 +37,14 @@ npm run dev
 Tests del motor de análisis:
 
 ```bash
-npx vitest run
+npm test
 ```
 
-## Subirlo a Firebase
+## Publicación
+
+Cada `git push` a `main` corre las pruebas y publica en GitHub Pages (`.github/workflows/publicar.yml`). No necesita Firebase.
+
+## Subirlo a Firebase (opcional: login, historial en la nube y consejos con IA)
 
 1. **Crea el proyecto** en https://console.firebase.google.com → "Agregar proyecto".
 2. **Registra una app web** (ícono `</>`), copia el objeto `firebaseConfig` y pásalo a `.env`:
@@ -77,10 +86,10 @@ npx vitest run
 | Fuente de los sellos | Productos |
 |---|---|
 | Sellos del empaque (D1) | 425 |
-| Tabla nutricional (Open Food Facts) | 3.616 |
-| Natural / un ingrediente | 6.922 |
-| Estimado | 18.223 |
-| Sin datos | 10.001 |
+| Tabla nutricional (Open Food Facts) | 3.448 |
+| Natural / un ingrediente | 6.908 |
+| Estimado | 17.956 |
+| Sin datos | 10.450 |
 
 D1 publica los sellos de cada producto, pero en muchos deja todo en "No" por defecto (incluso en Snickers o Froot Loops), así que solo se usan cuando marca al menos un "Sí".
 Ara no tiene tienda en línea (solo ofertas en su app), por eso no está.
@@ -94,6 +103,8 @@ De dónde salen los sellos de cada producto (campo `src`):
 | `natural` | Alimento natural o de un ingrediente (arroz, huevos, leche, fruta…): no lleva sellos. |
 | `estimado` | Probables según productos parecidos que sí tienen tabla (mismo tipo: "queso doble crema", "salsa de tomate"…); si no hay suficientes, por reglas del tipo de producto. Validado contra los productos con tabla: acierta el veredicto el **67 %** de las veces. La app lo marca como estimado. |
 | `null` | No hay cómo saberlo: "Sin datos". |
+
+**Datos que se contradicen.** Open Food Facts es colaborativa y tiene fichas mal cargadas: una gaseosa o un energizante podían salir como "buena opción". Si el dato dice "sin sellos" pero ese tipo de producto casi siempre los lleva, la app no lo aprueba: muestra "Revisa el empaque" (campo `duda`, 435 productos). `npx tsx tools/revisarCatalogo.ts` repite esta revisión.
 
 Las imágenes son empaques ilustrados (SVG propio, `src/components/Pack.tsx`): la forma depende del tipo de producto y el color del nombre.
 

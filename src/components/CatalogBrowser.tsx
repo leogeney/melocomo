@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { Verdict } from "../lib/analyze";
-import { CATEGORIES, STORES, searchCatalog, verdictFromSeals, type CatalogItem } from "../lib/catalog";
+import { CATEGORIES, STORES, searchCatalog, suggestTerm, verdictFromSeals, type CatalogItem } from "../lib/catalog";
 import { Pack } from "./Pack";
 import { SealRow } from "./Seals";
 import { VerdictBadge } from "./VerdictBadge";
@@ -27,14 +27,22 @@ export function CatalogBrowser({ items, error, term, onTerm, onOpen }: Props) {
 
   useEffect(() => setLimit(PAGE), [q, cat, store, verdict]);
 
+  /** Resultados de la palabra escrita; si no hay, los de la palabra corregida */
+  const found = useMemo(() => {
+    if (!items) return { list: [] as CatalogItem[], fixed: null as string | null };
+    const list = searchCatalog(items, q);
+    if (list.length || !q.trim()) return { list, fixed: null };
+    const fixed = suggestTerm(items, q);
+    return { list: fixed ? searchCatalog(items, fixed) : list, fixed };
+  }, [items, q]);
+
   const results = useMemo(() => {
-    if (!items) return [];
-    let list = searchCatalog(items, q);
+    let list = found.list;
     if (cat !== "Todas") list = list.filter((x) => x.c === cat);
     if (store !== "Todas") list = list.filter((x) => x.st.includes(store));
     if (verdict !== "todos") list = list.filter((x) => verdictFromSeals(x.s, x.src) === verdict);
     return list;
-  }, [items, q, cat, store, verdict]);
+  }, [found, cat, store, verdict]);
 
   const counts = useMemo(() => {
     const m: Record<string, number> = {};
@@ -65,7 +73,7 @@ export function CatalogBrowser({ items, error, term, onTerm, onOpen }: Props) {
           {["Todas", ...CATEGORIES].map((c) => (
             <button key={c} className={`chip${cat === c ? " on" : ""}`} onClick={() => setCat(c)}>
               {c}
-              {c !== "Todas" && counts[c] ? <span className="chip-n">{counts[c]}</span> : null}
+              {c !== "Todas" && counts[c] ? <span className="chip-n">{counts[c].toLocaleString("es-CO")}</span> : null}
             </button>
           ))}
         </div>
@@ -94,6 +102,11 @@ export function CatalogBrowser({ items, error, term, onTerm, onOpen }: Props) {
       </div>
 
       {error && <p className="error">{error}</p>}
+      {found.fixed && found.list.length > 0 && (
+        <p className="notice" role="status">
+          No hay resultados para “{q.trim()}”. Te mostramos los de <strong>{found.fixed}</strong>.
+        </p>
+      )}
       {items && results.length === 0 && <p className="muted">Ningún producto coincide. Prueba con otra palabra o quita filtros.</p>}
 
       <ul className="grid">

@@ -1,20 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Analysis, Finding } from "../lib/analyze";
 import { analyze } from "../lib/analyze";
+import { DOUBT, guard } from "../lib/guard";
 import { SEAL_EXPLAIN, SOURCE_LABEL, sealText, verdictFromSeals, type CatalogItem } from "../lib/catalog";
 import { getProduct, hasNutrition, OFFLINE, type Product } from "../lib/off";
 import { AdviceCard } from "./AdviceCard";
+import { Alternatives } from "./Alternatives";
 import { Poster } from "./Poster";
 
 interface Props {
   item: CatalogItem;
+  items: CatalogItem[] | null;
+  saved: boolean;
+  onSave: () => void;
   onBack: () => void;
+  onOpen: (it: CatalogItem) => void;
 }
 
 const HEADLINE = { evitar: "Mejor evítalo", moderacion: "Cómelo de vez en cuando", bien: "Buena opción", "sin-datos": "Faltan datos para decidir" };
 
 /** Ficha de un producto del catálogo: sellos de la tienda + tabla nutricional de Open Food Facts si existe. */
-export function CatalogDetail({ item, onBack }: Props) {
+export function CatalogDetail({ item, items, saved, onSave, onBack, onOpen }: Props) {
   const [off, setOff] = useState<Product | null>(null);
   const [loadingOff, setLoadingOff] = useState(!OFFLINE);
 
@@ -33,10 +39,10 @@ export function CatalogDetail({ item, onBack }: Props) {
   }, [item.id]);
 
   // Los sellos del empaque (tienda) mandan; la tabla de Open Food Facts agrega cifras y explicación
-  const full = useMemo(() => (off ? analyze({ ...off, product_name_es: item.n, brands: item.b }) : null), [off, item]);
+  const full = useMemo(() => (off ? guard(analyze({ ...off, product_name_es: item.n, brands: item.b }), item.n) : null), [off, item]);
   const useFull = full && item.src !== "empaque";
   const seals = useFull ? full.seals.map((s) => s.key) : item.s;
-  const src = useFull ? "analisis" : item.src;
+  const src = useFull ? (full.verdict === "sin-datos" ? null : "analisis") : item.src;
   const v = useFull ? full.verdict : verdictFromSeals(item.s, item.src);
 
   const analysis: Analysis = useMemo(() => {
@@ -45,7 +51,9 @@ export function CatalogDetail({ item, onBack }: Props) {
     const names = item.s.map((k) => sealText(k).replace(/^EXCESO EN |^CONTIENE /, "").toLowerCase());
     const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}` : names[0];
     const summary =
-      item.src === null
+      item.duda
+        ? DOUBT
+        : item.src === null
         ? "No encontramos los sellos ni la tabla nutricional de este producto. Revisa los octágonos en el empaque."
         : item.src === "natural"
           ? "Es un alimento natural o de un solo ingrediente: no lleva sellos de advertencia."
@@ -91,6 +99,8 @@ export function CatalogDetail({ item, onBack }: Props) {
         summary={analysis.summary}
         seals={seals.map((k) => ({ key: k, text: sealText(k), estimated: src === "estimado" }))}
         onBack={onBack}
+        saved={saved}
+        onSave={onSave}
       >
         {src && (
           <p className="poster-src">
@@ -101,6 +111,7 @@ export function CatalogDetail({ item, onBack }: Props) {
       </Poster>
 
       <div className="sheet">
+      <Alternatives item={item} verdict={v} items={items} onOpen={onOpen} />
       {v !== "sin-datos" && <AdviceCard product={product} analysis={analysis} />}
 
       {analysis.findings.filter((f) => !f.good && f.level !== "bajo").length > 0 && (
@@ -142,7 +153,7 @@ export function CatalogDetail({ item, onBack }: Props) {
           ) : (
             <p className="muted small">
               {OFFLINE
-                ? "La tabla nutricional detallada (Open Food Facts) está en la versión instalada de la app. Revisa la del empaque."
+                ? "Esta demo no se conecta a Open Food Facts. La app publicada sí muestra la tabla cuando existe."
                 : "Este producto no tiene tabla nutricional en Open Food Facts. Revisa la del empaque."}
             </p>
           )}
