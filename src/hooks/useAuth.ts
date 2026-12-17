@@ -1,24 +1,26 @@
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
-import { auth, firebaseReady, googleProvider } from "../firebase";
+import type { User } from "firebase/auth";
+import { cloud, cloudReady } from "../lib/cloud";
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(firebaseReady);
 
   useEffect(() => {
-    if (!auth) return;
-    return onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setLoading(false);
+    let stop: (() => void) | undefined;
+    let alive = true;
+    cloud().then((c) => {
+      if (alive) stop = c?.watchUser(setUser);
     });
+    return () => {
+      alive = false;
+      stop?.();
+    };
   }, []);
 
   return {
     user,
-    loading,
-    enabled: firebaseReady,
-    login: () => (auth ? signInWithPopup(auth, googleProvider) : Promise.reject(new Error("Firebase no configurado"))),
-    logout: () => (auth ? signOut(auth) : Promise.resolve()),
+    enabled: cloudReady,
+    login: async () => (await cloud())?.login(),
+    logout: async () => (await cloud())?.logout(),
   };
 }

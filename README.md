@@ -9,7 +9,7 @@ Analizador de productos empacados de Colombia. Buscas por nombre (filtra mientra
 - Por qué es dañino en exceso y qué % del máximo diario aporta (recomendaciones OMS, adulto).
 - Un veredicto: **Buena opción**, **De vez en cuando** o **Evitar**.
 - **Alternativas del mismo tipo** que sí son "buena opción", solo con datos reales (nunca con sellos estimados).
-- **Fotos reales** de Open Food Facts por código de barras (8.281 productos, más 1.546 con la foto de otra presentación). Sin foto, muestra la marca en letras.
+- **Fotos de catálogo** con fondo blanco en 13.320 productos, enlazadas por código de barras. Sin foto, muestra la marca en letras.
 - **Cucharaditas de azúcar** del empaque completo, tabla nutricional, Nutri-Score y NOVA en 5.533 productos.
 - Ordena por menos azúcar, menos sodio o más proteína.
 - **Mi lista de mercado**, con un resumen de qué tan sano va el carrito. Se guarda en el navegador, sin cuenta.
@@ -109,7 +109,16 @@ De dónde salen los sellos de cada producto (campo `src`):
 
 **Datos que se contradicen.** Open Food Facts es colaborativa y tiene fichas mal cargadas: una gaseosa o un energizante podían salir como "buena opción". Si el dato dice "sin sellos" pero ese tipo de producto casi siempre los lleva, la app no lo aprueba: muestra "Revisa el empaque" (campo `duda`, 435 productos). `npx tsx tools/revisarCatalogo.ts` repite esta revisión.
 
-Las fotos son reales y vienen de Open Food Facts (CC BY-SA). Se enlazan por código de barras (campo `f` del catálogo); las de la portada están en `src/assets/fotos` para que carguen al instante. `npx tsx tools/agregarFotos.ts` actualiza fotos y tablas nutricionales.
+Las fotos son las de catálogo de Olímpica, Jumbo, D1, Mercaldas y Megatiendas (tiendas cuyo `robots.txt` permite consultar su catálogo). No se copian: el campo `f` guarda la tienda y el número de la imagen. Pertenecen a las tiendas y a las marcas. `npx tsx tools/fotosTiendas.ts` las actualiza y `npx tsx tools/agregarTablas.ts` actualiza las tablas nutricionales.
+
+## Calidad y seguridad
+
+`npm run build` termina con `tools/revisarSitio.mjs`, que detiene la publicación si encuentra claves en el código, enlaces internos rotos, páginas sin título o descripción, imágenes sin texto alternativo o direcciones sin HTTPS.
+
+- Reglas CSP: solo código propio y solo HTTPS. GitHub Pages redirige de http a https.
+- No hay cookies, formularios ni servidor propio. El correo de contacto se arma al tocar el botón para que no lo recojan los robots de spam.
+- Firebase se descarga solo si está configurado. El catálogo se publica en formato corto (`src/lib/compact.ts`).
+- Página 404 propia (`404.html`).
 
 ### Regenerar el catálogo
 

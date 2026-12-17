@@ -34,7 +34,7 @@ export interface CatalogItem {
   duda?: 1;
   /** Tiene ficha nutricional en Open Food Facts */
   off?: 1;
-  /** Foto en Open Food Facts: "es.21", o "código/es.21" si es de otra presentación del mismo producto */
+  /** Foto de catálogo: letra de la tienda + número de la imagen ("o685195"); con "~" si es de otra presentación */
   f?: string;
   /** Por 100 g o ml: [kcal, azúcares g, sodio g, grasa saturada g, proteína g, fibra g] */
   t?: (number | null)[];
@@ -189,7 +189,7 @@ export function suggestTerm(items: CatalogItem[], term: string): string | null {
 }
 
 function rank(it: CatalogItem) {
-  return it.st.length * 0.8 + (it.f ? 2 : 0) + (it.f && !it.f.includes("/") ? 0.5 : 0) + (it.src === "empaque" || it.src === "analisis" ? 1 : it.src === null ? -1 : 0);
+  return it.st.length * 0.8 + (it.f ? 2 : 0) + (it.f && !it.f.startsWith("~") ? 0.5 : 0) + (it.src === "empaque" || it.src === "analisis" ? 1 : it.src === null ? -1 : 0);
 }
 
 /** Explicación de cada sello, en lenguaje simple. */

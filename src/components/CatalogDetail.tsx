@@ -10,6 +10,7 @@ import { AdviceCard } from "./AdviceCard";
 import { Alternatives } from "./Alternatives";
 import { Nutrition } from "./Nutrition";
 import { Photo } from "./Photo";
+import { ReportButton } from "./ReportButton";
 import { Poster } from "./Poster";
 
 interface Props {
@@ -102,7 +103,7 @@ export function CatalogDetail({ item, items, saved, onSave, onBack, onOpen }: Pr
         headline={analysis.headline}
         summary={analysis.summary}
         seals={seals.map((k) => ({ key: k, text: sealText(k), estimated: src === "estimado" }))}
-        photo={<Photo item={item} size={400} eager alt={`Foto de ${item.n}`} />}
+        photo={<Photo item={item} size={600} eager />}
         photoNote={item.f && isOtherSize(item) ? "Foto de otra presentación del mismo producto" : undefined}
         onBack={onBack}
         saved={saved}
@@ -152,11 +153,12 @@ export function CatalogDetail({ item, items, saved, onSave, onBack, onOpen }: Pr
       </div>
 
       <p className="disclaimer">
-        Código de barras {item.id}. Los productos vienen de las tiendas en línea y D1 publica los sellos del empaque. Las fotos y las cifras son de{" "}
+        Código de barras {item.id}. Los productos vienen de las tiendas en línea y D1 publica los sellos del empaque. Las fotos de catálogo son de las tiendas y de sus marcas. Las cifras son de{" "}
         <a href={`https://world.openfoodfacts.org/product/${item.id}`} target="_blank" rel="noreferrer">
           Open Food Facts
         </a>{" "}
-        y pueden tener errores: compáralas con el empaque. No reemplaza la orientación de un nutricionista o médico.
+        y pueden tener errores: compáralas con el empaque. No reemplaza la orientación de un nutricionista o médico.{" "}
+        <ReportButton about={`${item.n} (${item.id})`} />
       </p>
     </article>
   );

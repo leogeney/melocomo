@@ -4,12 +4,15 @@ import { useHistory } from "./hooks/useHistory";
 import { useCatalog } from "./hooks/useCatalog";
 import { useShoppingList } from "./hooks/useShoppingList";
 import { analyze } from "./lib/analyze";
+import { HOME } from "./lib/home";
 import { verdictFromSeals, type CatalogItem } from "./lib/catalog";
+import { writeTo } from "./lib/contact";
 import { displayName, getProduct, OFFLINE, type Product } from "./lib/off";
 import { CatalogBrowser } from "./components/CatalogBrowser";
 import { CatalogDetail } from "./components/CatalogDetail";
 import { Home, PhotoWall } from "./components/Home";
 import { Photo } from "./components/Photo";
+import { Notice } from "./components/Notice";
 import { ProductDetail } from "./components/ProductDetail";
 import { ShoppingList } from "./components/ShoppingList";
 
@@ -90,6 +93,12 @@ export default function App() {
     return () => window.removeEventListener("hashchange", sync);
   }, [current, openCode]);
 
+  // Título de la pestaña y de Google según lo que se está viendo
+  const title = view?.kind === "catalog" ? view.item.n : view?.kind === "off" ? displayName(view.product) : showList ? "Mi lista de mercado" : null;
+  useEffect(() => {
+    document.title = title ? `${title} | ¿Me lo como?` : "¿Me lo como? Mira qué trae un producto antes de comprarlo";
+  }, [title]);
+
   const back = () => {
     setView(null);
     setShowList(false);
@@ -134,7 +143,7 @@ export default function App() {
             <input id="search" type="search" autoComplete="off" placeholder="Busca un producto o una marca" value={term} onChange={(e) => search(e.target.value)} />
           </label>
           <nav className="top-actions">
-            <button className="pill solid" onClick={() => setScanning(true)}>
+            <button className="pill scan" onClick={() => setScanning(true)} aria-label="Escanear código de barras">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
               </svg>
@@ -187,24 +196,32 @@ export default function App() {
                   <div className="hero-text">
                     <h1>Antes de comprarlo, míralo aquí.</h1>
                     <p>
-                      {items ? items.length.toLocaleString("es-CO") : "Miles de"} productos de D1, Éxito y Olímpica. Busca uno y la app te dice si te conviene, por qué
+                      {HOME.total.toLocaleString("es-CO")} productos de D1, Éxito y Olímpica. Busca uno y la app te dice si te conviene, por qué
                       y qué llevar en su lugar.
                     </p>
-                    <div className="tries">
-                      <span>Prueba con</span>
-                      {["Coca Cola", "Chocoramo", "Margarita", "Yogurt griego"].map((t) => (
-                        <button key={t} className="pill" onClick={() => search(t)}>
-                          {t}
-                        </button>
+                    <button className="cta" onClick={() => setScanning(true)}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                      </svg>
+                      Escanear un producto
+                    </button>
+                    <p className="tries">
+                      O busca, por ejemplo,{" "}
+                      {["Coca Cola", "Chocoramo", "yogurt griego"].map((t, i) => (
+                        <span key={t}>
+                          {i === 2 ? " o " : i ? ", " : ""}
+                          <button onClick={() => search(t)}>{t}</button>
+                        </span>
                       ))}
-                    </div>
+                      .
+                    </p>
                   </div>
-                  <PhotoWall byId={byId} onOpen={openItem} />
+                  <PhotoWall onOpen={openItem} />
                 </div>
               </section>
             )}
 
-            {!browsing && items && <Home items={items} byId={byId} onOpen={openItem} onCategory={openCategory} />}
+            {!browsing && <Home onOpen={openItem} onCategory={openCategory} />}
 
             {history.items.length > 0 && !browsing && (
               <section className="block history" aria-labelledby="h-history">
@@ -236,15 +253,11 @@ export default function App() {
         <div className="foot-in">
           <p className="foot-name">¿Me lo como?</p>
           <p>
-            Fotos y tablas nutricionales de{" "}
+            Tablas nutricionales de{" "}
             <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">
               Open Food Facts
-            </a>{" "}
-            (
-            <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.es" target="_blank" rel="noreferrer">
-              CC BY-SA
             </a>
-            ), subidas por personas que compran esos productos. Las marcas son de sus dueños y no tienen relación con esta app.
+            . Fotos de catálogo de Olímpica, Jumbo, D1, Mercaldas y Megatiendas. Las marcas y las fotos son de sus dueños y no tienen relación con esta app.
           </p>
           <p>
             Hecha por{" "}
@@ -257,8 +270,13 @@ export default function App() {
             </a>
             .
           </p>
+          <nav className="foot-links" aria-label="Contacto">
+            <button onClick={() => writeTo("¿Me lo como?")}>Escribir un correo</button>
+          </nav>
         </div>
       </footer>
+
+      <Notice />
 
       {scanning && (
         <Suspense fallback={null}>

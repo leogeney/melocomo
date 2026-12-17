@@ -144,7 +144,7 @@ export function CatalogBrowser({ items, error, term, cat, onCat, onOpen }: Props
             <li key={it.id}>
               <button className="card" onClick={() => onOpen(it)}>
                 <span className="card-img">
-                  <Photo item={it} size={400} />
+                  <Photo item={it} size={300} />
                   <VerdictBadge verdict={verdictFromSeals(it.s, it.src)} />
                 </span>
                 <span className="card-body">

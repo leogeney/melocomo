@@ -6,6 +6,7 @@ import { appCategory } from "../lib/catalogBuild";
 import { displayName, type Product } from "../lib/off";
 import { Nutrition } from "./Nutrition";
 import { Photo } from "./Photo";
+import { ReportButton } from "./ReportButton";
 import { Poster } from "./Poster";
 import { AdviceCard } from "./AdviceCard";
 import { Alternatives } from "./Alternatives";
@@ -42,7 +43,7 @@ export function ProductDetail({ product: p, items, onBack, onOpen }: Props) {
           <Photo
             item={{ id: p.code, n: displayName(p), b: p.brands?.split(",")[0] ?? "" }}
             src={p.image_front_url ?? p.image_front_small_url ?? null}
-            alt={`Foto de ${displayName(p)}`}
+            alt={displayName(p)}
             eager
           />
         }
@@ -100,7 +101,8 @@ export function ProductDetail({ product: p, items, onBack, onOpen }: Props) {
         <a href={`https://world.openfoodfacts.org/product/${p.code}`} target="_blank" rel="noreferrer">
           Open Food Facts
         </a>{" "}
-        y pueden tener errores: compáralos con el empaque. No reemplaza la orientación de un nutricionista o médico.
+        y pueden tener errores: compáralos con el empaque. No reemplaza la orientación de un nutricionista o médico.{" "}
+        <ReportButton about={`${displayName(p)} (${p.code})`} />
       </p>
     </article>
   );

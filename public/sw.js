@@ -4,7 +4,7 @@ const CACHE = "melocomo-dev";
 const FILES = [];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./catalogo.json", ...FILES])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./productos.json", ...FILES])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -29,7 +29,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   // Catálogo: abre con el guardado y se actualiza por detrás
-  if (url.pathname.endsWith("/catalogo.json")) {
+  if (url.pathname.endsWith("/productos.json")) {
     const fresh = fetch(e.request).then((r) => save(e.request, r));
     e.waitUntil(fresh.catch(() => undefined));
     e.respondWith(caches.match(e.request).then((hit) => hit || fresh));

@@ -5,6 +5,7 @@
  * La IA recibe los datos ya calculados (sellos, nutrientes por porción) para no inventar números.
  */
 import type { Analysis } from "./analyze";
+import { cloud } from "./cloud";
 import { displayName, type Product } from "./off";
 
 export interface Advice {
@@ -109,8 +110,9 @@ let modelPromise: Promise<{ generateContent: (p: string) => Promise<{ response: 
 function getModel() {
   if (!modelPromise) {
     modelPromise = (async () => {
-      const { app } = await import("../firebase");
-      if (!app) return null;
+      const c = await cloud();
+      if (!c) return null;
+      const { app } = c;
       const { getAI, getGenerativeModel, GoogleAIBackend } = await import("firebase/ai");
       const siteKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_KEY;
       if (siteKey) {

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { defineConfig, type Plugin } from "vite";
+import type { CatalogItem } from "./src/lib/catalog";
+import { pack } from "./src/lib/compact";
 import react from "@vitejs/plugin-react";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 /**
@@ -33,14 +35,66 @@ function devSave(): Plugin {
   };
 }
 
+/** Reglas de seguridad del navegador: solo HTTPS y solo código de este sitio (en desarrollo estorban) */
+const security = (): Plugin => ({
+  name: "security",
+  apply: "build",
+  transformIndexHtml: () => [
+    {
+      tag: "meta",
+      injectTo: "head-prepend",
+      attrs: {
+        "http-equiv": "Content-Security-Policy",
+        content: [
+          "default-src 'self'",
+          `script-src 'self'${process.env.VITE_FIREBASE_API_KEY ? " https://apis.google.com https://www.google.com https://www.gstatic.com" : ""}`,
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: https:",
+          "font-src 'self' data:",
+          "connect-src 'self' https:",
+          "media-src 'self' blob:",
+          `frame-src ${process.env.VITE_FIREBASE_API_KEY ? "https:" : "'none'"}`,
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+          "upgrade-insecure-requests",
+        ].join("; "),
+      },
+    },
+    { tag: "meta", injectTo: "head", attrs: { name: "referrer", content: "strict-origin-when-cross-origin" } },
+  ],
+});
+
+/** Los enlaces de las páginas de texto apuntan a la carpeta donde vive el sitio */
+const pageLinks = (): Plugin => {
+  let base = "/";
+  return {
+    name: "page-links",
+    configResolved: (c) => void (base = c.base),
+    transformIndexHtml: { order: "post", handler: (html) => html.replace(/(<a\b[^>]*\bhref=")\/(?!\/)/g, (m, start: string, at: number) => (html.startsWith(base, at + start.length) && base !== "/" ? m : start + base)) },
+  };
+};
+
+/** Publica el catálogo en formato corto (src/lib/compact.ts) en vez del completo */
+const shortCatalog = (): Plugin => ({
+  name: "short-catalog",
+  apply: "build",
+  closeBundle() {
+    if (!existsSync("dist/catalogo.json")) return;
+    const { productos } = JSON.parse(readFileSync("dist/catalogo.json", "utf8")) as { productos: CatalogItem[] };
+    writeFileSync("dist/productos.json", JSON.stringify(pack(productos)));
+    unlinkSync("dist/catalogo.json");
+  },
+});
+
 /** Le dice a sw.js qué archivos guardar para que la app abra sin internet desde la primera visita */
 const offlineFiles = () => ({
   name: "offline-files",
   apply: "build" as const,
   closeBundle() {
     if (!existsSync("dist/sw.js")) return;
-    const files = readdirSync("dist/assets").map((f) => `./assets/${f}`);
-    const version = createHash("sha1").update(files.join()).update(readFileSync("dist/catalogo.json")).digest("hex").slice(0, 8);
+    const files = readdirSync("dist/assets").filter((f) => !/^(nube|cloud)/.test(f)).map((f) => `./assets/${f}`);
+    const version = createHash("sha1").update(files.join()).update(readFileSync("dist/productos.json")).digest("hex").slice(0, 8);
     const sw = readFileSync("dist/sw.js", "utf8")
       .replace('"melocomo-dev"', `"melocomo-${version}"`)
       .replace("const FILES = [];", `const FILES = ${JSON.stringify(files)};`);
@@ -50,9 +104,16 @@ const offlineFiles = () => ({
 
 // En desarrollo: /offsearch y /off/ pasan por Vite hacia Open Food Facts (evita CORS).
 // En producción lo mismo lo hace la Cloud Function de functions/.
-export default defineConfig({
-  base: "./", // funciona en leogeney.github.io/melocomo y en Firebase
-  plugins: [react(), offlineFiles(), devSave()],
+export default defineConfig(({ command }) => ({
+  // En GitHub Pages vive en /melocomo/. Para otro dominio: VITE_BASE=/ npm run build
+  base: command === "build" ? (process.env.VITE_BASE ?? "/melocomo/") : "/",
+  build: {
+    rollupOptions: {
+      input: ["index.html", "404.html"],
+      output: { manualChunks: (id) => (/node_modules\/(@?firebase)\//.test(id) ? "nube" : undefined) },
+    },
+  },
+  plugins: [react(), security(), pageLinks(), shortCatalog(), offlineFiles(), devSave()],
   server: {
     proxy: {
       "/offsearch": {
@@ -69,4 +130,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
