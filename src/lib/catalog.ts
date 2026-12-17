@@ -34,6 +34,14 @@ export interface CatalogItem {
   duda?: 1;
   /** Tiene ficha nutricional en Open Food Facts */
   off?: 1;
+  /** Foto en Open Food Facts: "es.21", o "código/es.21" si es de otra presentación del mismo producto */
+  f?: string;
+  /** Por 100 g o ml: [kcal, azúcares g, sodio g, grasa saturada g, proteína g, fibra g] */
+  t?: (number | null)[];
+  /** Nutri-Score, de "a" a "e" */
+  ns?: string;
+  /** Grado de procesamiento NOVA, de 1 a 4 */
+  nova?: number;
 }
 
 export const STORES = ["D1", "Éxito", "Olímpica"] as const;
@@ -62,6 +70,9 @@ const SEAL_TEXT: Record<SealKey, string> = {
 };
 export const sealText = (k: SealKey) => SEAL_TEXT[k];
 
+/** Código interno de tienda (productos pesados en caja): no es único en el mundo, no sirve para buscar fichas */
+export const isInternalCode = (id: string) => /^2\d{7}$/.test(id) || /^2\d{10,12}$/.test(id);
+
 /** Veredicto a partir de los sellos (mismo criterio que el análisis completo). */
 export function verdictFromSeals(seals: SealKey[], src: SealSource): Verdict {
   if (src === null) return "sin-datos";
@@ -72,7 +83,7 @@ export function verdictFromSeals(seals: SealKey[], src: SealSource): Verdict {
   return "bien";
 }
 
-const norm = (s: string) =>
+export const norm = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9%]+/g, " ").trim();
 
 /** Texto normalizado de cada producto, calculado una sola vez (el catálogo tiene decenas de miles) */
@@ -178,7 +189,7 @@ export function suggestTerm(items: CatalogItem[], term: string): string | null {
 }
 
 function rank(it: CatalogItem) {
-  return it.st.length * 0.8 + (it.src === "empaque" || it.src === "analisis" ? 1 : it.src === null ? -1 : 0);
+  return it.st.length * 0.8 + (it.f ? 2 : 0) + (it.f && !it.f.includes("/") ? 0.5 : 0) + (it.src === "empaque" || it.src === "analisis" ? 1 : it.src === null ? -1 : 0);
 }
 
 /** Explicación de cada sello, en lenguaje simple. */

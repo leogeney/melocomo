@@ -8,13 +8,14 @@ import { verdictFromSeals, type CatalogItem } from "./lib/catalog";
 import { displayName, getProduct, OFFLINE, type Product } from "./lib/off";
 import { CatalogBrowser } from "./components/CatalogBrowser";
 import { CatalogDetail } from "./components/CatalogDetail";
-import { Pack } from "./components/Pack";
+import { Home, PhotoWall } from "./components/Home";
+import { Photo } from "./components/Photo";
 import { ProductDetail } from "./components/ProductDetail";
 import { ShoppingList } from "./components/ShoppingList";
-import { VerdictBadge } from "./components/VerdictBadge";
 
 const Scanner = lazy(() => import("./components/Scanner").then((m) => ({ default: m.Scanner })));
 
+const LIST_HASH = "#/lista";
 const codeFromHash = () => location.hash.match(/^#\/p\/(\d{6,14})$/)?.[1] ?? null;
 
 type View = { kind: "catalog"; item: CatalogItem } | { kind: "off"; product: Product } | null;
@@ -27,20 +28,12 @@ export default function App() {
   const list = useShoppingList();
   const listed = useMemo(() => list.codes.map((c) => byId.get(c)).filter((x): x is CatalogItem => Boolean(x)), [list.codes, byId]);
   const [view, setView] = useState<View>(null);
-  // Tres ejemplos conocidos para la portada: uno por veredicto
-  const showcase = useMemo(() => {
-    const list = items ?? [];
-    const pick = (re: RegExp, v: string) => list.find((it) => re.test(it.n) && verdictFromSeals(it.s, it.src) === v);
-    return [
-      pick(/^gaseosa coca-cola sabor original/i, "evitar"),
-      pick(/^cereal chocapic con sabor a chocolate/i, "moderacion"),
-      pick(/^huevo aaa/i, "bien") ?? pick(/^huevo/i, "bien"),
-    ].filter((x): x is CatalogItem => Boolean(x));
-  }, [items]);
   const [scanning, setScanning] = useState(false);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [term, setTerm] = useState("");
+  const [cat, setCat] = useState("Todas");
+  const [showList, setShowList] = useState(location.hash === LIST_HASH);
 
   const goTo = (code: string) => {
     if (codeFromHash() !== code) location.hash = `/p/${code}`;
@@ -88,6 +81,7 @@ export default function App() {
   useEffect(() => {
     const sync = () => {
       const c = codeFromHash();
+      setShowList(location.hash === LIST_HASH);
       if (!c) setView(null);
       else if (c !== current) openCode(c);
     };
@@ -98,33 +92,79 @@ export default function App() {
 
   const back = () => {
     setView(null);
+    setShowList(false);
     location.hash = "";
   };
+
+  const search = (t: string) => {
+    if (view || showList) back();
+    if (!term.trim()) setCat("Todas"); // una búsqueda nueva empieza en todo el catálogo
+    setTerm(t);
+    window.scrollTo({ top: 0 });
+  };
+  const openCategory = (c: string) => {
+    setCat(c);
+    document.getElementById("catalogo")?.scrollIntoView();
+  };
+  const browsing = term.trim() !== "";
 
   return (
     <div className="app">
       <header className="top">
-        <a href="#" className="brand" onClick={back}>
-          ¿Me lo como<span>?</span>
-        </a>
-        <div className="top-actions">
-          {user ? (
-            <button className="ghost" onClick={logout} title={user.email ?? ""}>
-              Salir
+        <div className="top-in">
+          <a
+            href="#"
+            className="brand"
+            onClick={(e) => {
+              e.preventDefault();
+              back();
+              setTerm("");
+              setCat("Todas");
+              window.scrollTo({ top: 0 });
+            }}
+          >
+            ¿Me lo como?
+          </a>
+          <label className="search-box">
+            <span className="sr-only">Buscar producto</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <path d="M20 20l-4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+            <input id="search" type="search" autoComplete="off" placeholder="Busca un producto o una marca" value={term} onChange={(e) => search(e.target.value)} />
+          </label>
+          <nav className="top-actions">
+            <button className="pill solid" onClick={() => setScanning(true)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+              Escanear
             </button>
-          ) : (
-            enabled && (
-              <button className="ghost" onClick={() => login().catch(() => undefined)}>
-                Entrar para guardar historial
+            <a className="pill" href={LIST_HASH} onClick={() => setView(null)}>
+              Mi lista{listed.length > 0 && <b className="count">{listed.length}</b>}
+            </a>
+            {user ? (
+              <button className="pill" onClick={logout} title={user.email ?? ""}>
+                Salir
               </button>
-            )
-          )}
+            ) : (
+              enabled && (
+                <button className="pill" onClick={() => login().catch(() => undefined)}>
+                  Entrar
+                </button>
+              )
+            )}
+          </nav>
         </div>
       </header>
 
-      <main className="wrap">
-        {loading && <p className="muted">Buscando producto…</p>}
-        {notice && !view && <p className="notice">{notice}</p>}
+      <main>
+        {loading && <p className="wrap muted status">Buscando producto…</p>}
+        {notice && !view && (
+          <div className="wrap status">
+            <p className="notice">{notice}</p>
+          </div>
+        )}
 
         {view?.kind === "catalog" ? (
           <CatalogDetail
@@ -137,53 +177,46 @@ export default function App() {
           />
         ) : view?.kind === "off" ? (
           <ProductDetail product={view.product} items={items} onBack={back} onOpen={openItem} />
+        ) : showList ? (
+          <ShoppingList items={listed} onOpen={openItem} onRemove={list.toggle} onClear={list.clear} />
         ) : (
           <>
-            <section className="hero">
-              <div className="hero-text">
-                <h1>Antes de comprarlo, míralo aquí.</h1>
-                <p>
-                  {items ? items.length.toLocaleString("es-CO") : "Miles de"} productos de D1, Éxito y Olímpica con sus sellos de advertencia. Busca uno y
-                  mira si te conviene.
-                </p>
-                <button className="primary scan-btn" onClick={() => setScanning(true)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
-                  {OFFLINE ? "Buscar por código de barras" : "Escanear código de barras"}
-                </button>
-              </div>
-              {showcase.length === 3 && (
-                <div className="showcase" aria-label="Ejemplos">
-                  {showcase.map((it) => {
-                    const v = verdictFromSeals(it.s, it.src);
-                    return (
-                      <button key={it.id} className={`show s-${v}`} onClick={() => openItem(it)} title={it.n}>
-                        <Pack name={it.n} category={it.c} size={92} />
-                        <VerdictBadge verdict={v} />
-                      </button>
-                    );
-                  })}
+            {!browsing && (
+              <section className="hero">
+                <div className="hero-in">
+                  <div className="hero-text">
+                    <h1>Antes de comprarlo, míralo aquí.</h1>
+                    <p>
+                      {items ? items.length.toLocaleString("es-CO") : "Miles de"} productos de D1, Éxito y Olímpica. Busca uno y la app te dice si te conviene, por qué
+                      y qué llevar en su lugar.
+                    </p>
+                    <div className="tries">
+                      <span>Prueba con</span>
+                      {["Coca Cola", "Chocoramo", "Margarita", "Yogurt griego"].map((t) => (
+                        <button key={t} className="pill" onClick={() => search(t)}>
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <PhotoWall byId={byId} onOpen={openItem} />
                 </div>
-              )}
-            </section>
-
-            {listed.length > 0 && !term && (
-              <ShoppingList items={listed} onOpen={openItem} onRemove={list.toggle} onClear={list.clear} />
+              </section>
             )}
 
-            {history.items.length > 0 && !term && (
-              <section className="history">
-                <h2>Consultados recientemente</h2>
+            {!browsing && items && <Home items={items} byId={byId} onOpen={openItem} onCategory={openCategory} />}
+
+            {history.items.length > 0 && !browsing && (
+              <section className="block history" aria-labelledby="h-history">
+                <h2 id="h-history">Lo último que miraste</h2>
                 <ul>
                   {history.items.map((h) => (
                     <li key={h.code}>
                       <button className="hist" onClick={() => openCode(h.code)}>
-                        <div className="thumb pack-bg">
-                          <Pack name={h.name} size={56} />
-                        </div>
+                        <span className="thumb">
+                          <Photo item={byId.get(h.code) ?? { id: h.code, n: h.name, b: h.brand }} />
+                        </span>
                         <span className="h-name">{h.name}</span>
-                        <VerdictBadge verdict={h.verdict} />
                       </button>
                       <button className="del" aria-label={`Quitar ${h.name}`} onClick={() => history.remove(h.code)}>
                         ×
@@ -194,10 +227,38 @@ export default function App() {
               </section>
             )}
 
-            <CatalogBrowser items={items} error={error} term={term} onTerm={setTerm} onOpen={openItem} />
+            <CatalogBrowser items={items} error={error} term={term} cat={cat} onCat={setCat} onOpen={openItem} />
           </>
         )}
       </main>
+
+      <footer className="foot">
+        <div className="foot-in">
+          <p className="foot-name">¿Me lo como?</p>
+          <p>
+            Fotos y tablas nutricionales de{" "}
+            <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">
+              Open Food Facts
+            </a>{" "}
+            (
+            <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.es" target="_blank" rel="noreferrer">
+              CC BY-SA
+            </a>
+            ), subidas por personas que compran esos productos. Las marcas son de sus dueños y no tienen relación con esta app.
+          </p>
+          <p>
+            Hecha por{" "}
+            <a href="https://leogeney.github.io" target="_blank" rel="noreferrer">
+              Leonardo Geney
+            </a>
+            . Código en{" "}
+            <a href="https://github.com/leogeney/melocomo" target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+            .
+          </p>
+        </div>
+      </footer>
 
       {scanning && (
         <Suspense fallback={null}>

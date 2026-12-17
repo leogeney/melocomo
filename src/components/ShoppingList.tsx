@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { verdictFromSeals, type CatalogItem } from "../lib/catalog";
-import { Pack } from "./Pack";
+import { Photo } from "./Photo";
 import { VerdictBadge } from "./VerdictBadge";
 
 interface Props {
@@ -23,10 +23,18 @@ export function ShoppingList({ items, onOpen, onRemove, onClear }: Props) {
   const count = (v: string) => items.filter((it) => verdictFromSeals(it.s, it.src) === v).length;
   const parts = PARTS.map((p) => ({ ...p, n: count(p.v) })).filter((p) => p.n > 0);
 
+  if (!items.length)
+    return (
+      <section className="list block">
+        <h1>Mi lista de mercado</h1>
+        <p className="lead">Todavía está vacía. Busca un producto y toca "Agregar a mi lista": aquí verás qué tan sano va el carrito.</p>
+      </section>
+    );
+
   return (
-    <section className="list" aria-labelledby="list-title">
+    <section className="list block" aria-labelledby="list-title">
       <div className="list-head">
-        <h2 id="list-title">Mi lista de mercado</h2>
+        <h1 id="list-title">Mi lista de mercado</h1>
         {asking ? (
           <span className="ask">
             ¿Vaciar la lista?
@@ -44,13 +52,13 @@ export function ShoppingList({ items, onOpen, onRemove, onClear }: Props) {
           <span key={p.v} className={`b-${p.v}`} style={{ flexGrow: p.n }} />
         ))}
       </div>
-      <p className="muted small">{parts.map((p) => `${p.n} ${p.n === 1 ? p.one : p.many}`).join(", ")}</p>
+      <p className="lead">{parts.map((p) => `${p.n} ${p.n === 1 ? p.one : p.many}`).join(", ")}</p>
       <ul>
         {items.map((it) => (
           <li key={it.id}>
             <button className="hist" onClick={() => onOpen(it)}>
               <span className="thumb">
-                <Pack name={it.n} category={it.c} size={56} />
+                <Photo item={it} />
               </span>
               <span className="h-name">{it.n}</span>
               <VerdictBadge verdict={verdictFromSeals(it.s, it.src)} />

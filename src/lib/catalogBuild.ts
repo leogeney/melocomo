@@ -152,7 +152,7 @@ export function isNatural(name: string): boolean {
   if (/sabor|saboriz|azucarad|con azucar|endulz|relleno|rellena|cubiert|frito|frita|apanad|marinad|adobad|ahumad|condimentad|en salsa|preparad|con queso|bbq|picante|enchilad|caramel|chocolat|miel|light|zero|0 ?%|oriental|cazuel|con pollo|instantane|capuchino/.test(t)) return false;
   if (/galleta|snack|chips|ponque|bebida|jugo|zumo|nectar|gaseosa|refresco|yogur|postre|gelatina|pan |tostada|tortilla|cereal|salsa|sopa|crema |mezcla|premezcla|combo|torta|papas |kumis|helado/.test(t)) return false;
   if (/(^|[^a-z])(queso|quesito|yogur|yogurt|kumis|arequipe)([^a-z]|$)|con sal([^a-z]|$)/.test(t)) return false;
-  if (/sorpresa|gominola|salchich|jamon|mortadela|chorizo|tocineta|hamburguesa|nugget|inulina|blueberry|de pascua|huevos? (de )?(crema|caramelo|azucar)/.test(t)) return false;
+  if (/pasaboca|pboca|margarita|sorpresa|gominola|salchich|jamon|mortadela|chorizo|tocineta|hamburguesa|nugget|inulina|blueberry|de pascua|huevos? (de )?(crema|caramelo|azucar)/.test(t)) return false;
   if (/hummus|untable|\bdip\b|guacamole|pate|paté/.test(t)) return false;
   if (/(^|[^a-z])agua([^a-z]|$)/.test(t) && /fruto|limon|manzana|maracuya|fresa|mora|uva|mandarina|naranja|lima|toronja|durazno|frambuesa|coco|aloe|ginger|aranc|tonica|panela|cereza|granada|clementina|melograno|narnj|limonata|sabor/.test(t)) return false;
   if (/chai|cereal|granola|aguapanela|enlatad|lata|en aceite|en agua|atun|sardina|arenque|rellen/.test(t)) return false;

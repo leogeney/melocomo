@@ -35,11 +35,11 @@ export function alternatives(item: Pick<CatalogItem, "id" | "n" | "c" | "st">, v
     const sameStore = it.st.some((s) => item.st.includes(s)) ? 1 : 0;
     found.push([TRUST[it.src] * 2 + (k.k2 === k2 ? 2 : 0) + sameStore + it.st.length * 0.3, it]);
   }
-  // Bebidas con azúcar sin reemplazo parecido: agua
-  if (!found.length && item.c === "Bebidas")
+  // Para una bebida, el agua siempre es buen reemplazo: completa la lista después de las del mismo tipo
+  if (item.c === "Bebidas" && found.length < max)
     for (const it of items)
-      if (it.src === "natural" && it.c === "Bebidas" && keyOf(it).k1 === "agua")
-        found.push([it.st.filter((s) => item.st.includes(s)).length * 2 + it.st.length, it]);
+      if (it.src === "natural" && it.c === "Bebidas" && it.id !== item.id && keyOf(it).k1 === "agua")
+        found.push([it.st.filter((s) => item.st.includes(s)).length + it.st.length * 0.3 + (it.f ? 1 : 0) - 100, it]);
   found.sort((a, b) => b[0] - a[0]);
   // Máximo uno por marca, para que haya variedad
   const brands = new Set<string>();

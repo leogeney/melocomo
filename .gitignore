@@ -26,3 +26,9 @@ dist-ssr
 .env
 .firebase
 functions/node_modules
+
+# Datos y copias de trabajo: se quedan solo en el computador
+tools/data/
+tools/_viejo/
+tools/_to_delete/
+*.zip

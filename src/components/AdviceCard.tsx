@@ -33,7 +33,7 @@ export function AdviceCard({ product, analysis }: Props) {
           {loading ? "Pensando…" : advice.source === "ia" ? "Con IA · Gemini" : "Según el análisis"}
         </span>
       </div>
-      <p className="advice-sum">{advice.summary}</p>
+      {advice.source === "ia" && <p className="advice-sum">{advice.summary}</p>}
       <ul>
         {advice.tips.map((t, i) => (
           <li key={i}>{t}</li>

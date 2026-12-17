@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { Seal, Verdict } from "../lib/analyze";
-import { Pack } from "./Pack";
 import { SealRow } from "./Seals";
 import { ShareButton } from "./ShareButton";
 
@@ -14,12 +13,14 @@ const WORD: Record<Verdict, string> = {
 interface Props {
   name: string;
   brand?: string;
-  category?: string;
   meta?: string;
   verdict: Verdict;
   headline: string;
   summary: string;
   seals: Seal[];
+  photo: ReactNode;
+  /** Aclaración bajo la foto */
+  photoNote?: string;
   onBack: () => void;
   /** Está en la lista de mercado (undefined: no se puede guardar) */
   saved?: boolean;
@@ -27,48 +28,42 @@ interface Props {
   children?: ReactNode;
 }
 
-/**
- * Cabecera de la ficha: el veredicto ocupa toda la pantalla con su color y los sellos
- * caen como estampados. Pensada para verse bien en un video vertical.
- */
-export function Poster({ name, brand, category, meta, verdict, headline, summary, seals, onBack, saved, onSave, children }: Props) {
+/** Cabecera de la ficha: la foto grande a un lado y el veredicto con sus sellos al otro. */
+export function Poster({ name, brand, meta, verdict, headline, summary, seals, photo, photoNote, onBack, saved, onSave, children }: Props) {
   return (
     <header className={`poster p-${verdict}`}>
-      <button className="back" onClick={onBack}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        Volver
-      </button>
+      <figure className="poster-photo">
+        <button className="back" onClick={onBack}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Volver
+        </button>
+        {photo}
+        {photoNote && <figcaption>{photoNote}</figcaption>}
+      </figure>
 
-      <div className="poster-pack">
-        <Pack name={name} category={category} size={170} />
-      </div>
-
-      <div className="poster-id">
-        {brand && !/^sin marca/i.test(brand) && <p className="poster-brand">{brand}</p>}
-        <h1>{name}</h1>
-        {meta && <p className="poster-meta">{meta}</p>}
-      </div>
-
-      <div className="poster-verdict">
+      <div className="poster-info">
+        <div>
+          {brand && !/^sin marca/i.test(brand) && <p className="poster-brand">{brand}</p>}
+          <h1>{name}</h1>
+          {meta && <p className="poster-meta">{meta}</p>}
+        </div>
         <h2 className="poster-word" aria-label={headline}>
           {WORD[verdict]}
         </h2>
+        <p className="poster-sum">{summary}</p>
+        <SealRow seals={seals} stamp />
+        <div className="poster-actions">
+          {onSave && (
+            <button className={`pill${saved ? " on" : ""}`} aria-pressed={saved} onClick={onSave}>
+              {saved ? "En mi lista" : "Agregar a mi lista"}
+            </button>
+          )}
+          <ShareButton name={name} word={WORD[verdict]} />
+        </div>
+        {children}
       </div>
-
-      <SealRow seals={seals} stamp />
-
-      <p className="poster-sum">{summary}</p>
-      <div className="poster-actions">
-        {onSave && (
-          <button className={`pill${saved ? " on" : ""}`} aria-pressed={saved} onClick={onSave}>
-            {saved ? "En mi lista" : "Agregar a mi lista"}
-          </button>
-        )}
-        <ShareButton name={name} word={WORD[verdict]} />
-      </div>
-      {children}
     </header>
   );
 }

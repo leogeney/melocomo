@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import type { Analysis, Finding } from "../lib/analyze";
 import { analyze } from "../lib/analyze";
 import { DOUBT, guard } from "../lib/guard";
-import { SEAL_EXPLAIN, SOURCE_LABEL, sealText, verdictFromSeals, type CatalogItem } from "../lib/catalog";
-import { getProduct, hasNutrition, OFFLINE, type Product } from "../lib/off";
+import { SEAL_EXPLAIN, SOURCE_LABEL, isInternalCode, sealText, verdictFromSeals, type CatalogItem } from "../lib/catalog";
+import { getProduct, hasNutrition, OFFLINE, type Nutriments, type Product } from "../lib/off";
+import { isOtherSize } from "../lib/photo";
+import { teaspoons } from "../lib/sugar";
 import { AdviceCard } from "./AdviceCard";
 import { Alternatives } from "./Alternatives";
+import { Nutrition } from "./Nutrition";
+import { Photo } from "./Photo";
 import { Poster } from "./Poster";
 
 interface Props {
@@ -22,12 +26,13 @@ const HEADLINE = { evitar: "Mejor evítalo", moderacion: "Cómelo de vez en cuan
 /** Ficha de un producto del catálogo: sellos de la tienda + tabla nutricional de Open Food Facts si existe. */
 export function CatalogDetail({ item, items, saved, onSave, onBack, onOpen }: Props) {
   const [off, setOff] = useState<Product | null>(null);
-  const [loadingOff, setLoadingOff] = useState(!OFFLINE);
+  const [loadingOff, setLoadingOff] = useState(false);
 
   useEffect(() => {
     let alive = true;
     setOff(null);
-    if (OFFLINE) return;
+    setLoadingOff(false);
+    if (OFFLINE || isInternalCode(item.id)) return;
     setLoadingOff(true);
     getProduct(item.id)
       .then((p) => alive && setOff(p && hasNutrition(p) ? p : null))
@@ -38,16 +43,22 @@ export function CatalogDetail({ item, items, saved, onSave, onBack, onOpen }: Pr
     };
   }, [item.id]);
 
-  // Los sellos del empaque (tienda) mandan; la tabla de Open Food Facts agrega cifras y explicación
+  // El veredicto es el del catálogo, igual en la lista y en la ficha; Open Food Facts solo decide si el catálogo no tiene datos
   const full = useMemo(() => (off ? guard(analyze({ ...off, product_name_es: item.n, brands: item.b }), item.n) : null), [off, item]);
-  const useFull = full && item.src !== "empaque";
+  const useFull = full && item.src === null && !item.duda;
   const seals = useFull ? full.seals.map((s) => s.key) : item.s;
   const src = useFull ? (full.verdict === "sin-datos" ? null : "analisis") : item.src;
   const v = useFull ? full.verdict : verdictFromSeals(item.s, item.src);
 
   const analysis: Analysis = useMemo(() => {
     if (useFull) return full!;
-    const findings: Finding[] = item.s.map((k) => ({ key: k, level: k === "edulcorantes" ? "medio" : "alto", title: sealText(k), detail: SEAL_EXPLAIN[k] }));
+    const known = new Map((full?.findings ?? []).map((f) => [f.key, f]));
+    const findings: Finding[] = item.s.map((k) => ({
+      key: k,
+      level: k === "edulcorantes" ? "medio" : "alto",
+      title: known.get(k)?.title ?? sealText(k).charAt(0) + sealText(k).slice(1).toLowerCase(),
+      detail: SEAL_EXPLAIN[k],
+    }));
     const names = item.s.map((k) => sealText(k).replace(/^EXCESO EN |^CONTIENE /, "").toLowerCase());
     const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}` : names[0];
     const summary =
@@ -76,103 +87,86 @@ export function CatalogDetail({ item, items, saved, onSave, onBack, onOpen }: Pr
   }, [useFull, full, item, v]);
 
   const product: Product = off ?? { code: item.id, product_name_es: item.n, brands: item.b, quantity: item.q, ingredients_text_es: item.ing };
-  const n = off?.nutriments ?? {};
-  const row = (label: string, val: number | undefined, unit: string, mult = 1) =>
-    val === undefined ? null : (
-      <tr>
-        <th>{label}</th>
-        <td>
-          {(val * mult).toLocaleString("es-CO", { maximumFractionDigits: 1 })} {unit}
-        </td>
-      </tr>
-    );
+  // Primero la tabla completa en línea; si no, las cifras guardadas en el catálogo
+  const n: Nutriments | null = item.duda ? null : (off?.nutriments ?? (item.t ? fromCatalog(item.t) : null));
+  const ingredients = item.ing || off?.ingredients_text_es || off?.ingredients_text;
+  const findings = analysis.findings.filter((f) => !f.good && f.level !== "bajo");
 
   return (
     <article className="detail">
       <Poster
         name={item.n}
         brand={item.b}
-        category={item.c}
-        meta={[item.q, item.st.length ? `En ${item.st.join(", ")}` : ""].filter(Boolean).join("  ·  ")}
+        meta={[item.q, item.st.length ? `en ${item.st.join(", ")}` : ""].filter(Boolean).join(", ")}
         verdict={v}
         headline={analysis.headline}
         summary={analysis.summary}
         seals={seals.map((k) => ({ key: k, text: sealText(k), estimated: src === "estimado" }))}
+        photo={<Photo item={item} size={400} eager alt={`Foto de ${item.n}`} />}
+        photoNote={item.f && isOtherSize(item) ? "Foto de otra presentación del mismo producto" : undefined}
         onBack={onBack}
         saved={saved}
         onSave={onSave}
       >
         {src && (
           <p className="poster-src">
-            Fuente: {SOURCE_LABEL[src]}
+            {SOURCE_LABEL[src]}
             {src === "estimado" ? ". Acierta unas 7 de cada 10 veces; confírmalo con los octágonos del empaque." : "."}
           </p>
         )}
       </Poster>
 
-      <div className="sheet">
       <Alternatives item={item} verdict={v} items={items} onOpen={onOpen} />
-      {v !== "sin-datos" && <AdviceCard product={product} analysis={analysis} />}
 
-      {analysis.findings.filter((f) => !f.good && f.level !== "bajo").length > 0 && (
-        <section className="findings">
-          <h3>Lo que debes saber</h3>
-          <ul>
-            {analysis.findings
-              .filter((f) => !f.good && f.level !== "bajo")
-              .map((f, i) => (
-                <li key={i} className={`f f-${f.level}`}>
-                  <strong>{f.title}</strong>
-                  <p>{f.detail}</p>
-                </li>
-              ))}
-          </ul>
-        </section>
-      )}
-
-      <div className="two">
-        <section>
-          <h3>Tabla nutricional (por 100 {analysis.unit})</h3>
-          {loadingOff ? (
-            <p className="muted small">Buscando la tabla nutricional…</p>
-          ) : off ? (
-            <div className="table-wrap">
-              <table>
-                <tbody>
-                  {row("Energía", n["energy-kcal_100g"], "kcal")}
-                  {row("Azúcares", n.sugars_100g, "g")}
-                  {row("Sodio", n.sodium_100g, "mg", 1000)}
-                  {row("Grasa total", n.fat_100g, "g")}
-                  {row("Grasas saturadas", n["saturated-fat_100g"], "g")}
-                  {row("Grasas trans", n["trans-fat_100g"], "g")}
-                  {row("Proteína", n.proteins_100g, "g")}
-                  {row("Fibra", n.fiber_100g, "g")}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="muted small">
-              {OFFLINE
-                ? "Esta demo no se conecta a Open Food Facts. La app publicada sí muestra la tabla cuando existe."
-                : "Este producto no tiene tabla nutricional en Open Food Facts. Revisa la del empaque."}
-            </p>
-          )}
-        </section>
-        {(item.ing || off?.ingredients_text_es || off?.ingredients_text) && (
-          <section>
-            <h3>Ingredientes</h3>
-            <p className="ingredients">{item.ing || off?.ingredients_text_es || off?.ingredients_text}</p>
+      <div className="sheet">
+        {n ? (
+          <Nutrition n={n} unit={analysis.unit} spoons={item.duda ? null : teaspoons(item)} nutriscore={item.ns ?? off?.nutriscore_grade} nova={item.nova ?? off?.nova_group} />
+        ) : (
+          <section className="nutri">
+            <h3>Tabla nutricional</h3>
+            <p className="muted">{loadingOff ? "Buscando la tabla nutricional…" : "Nadie ha subido la tabla de este producto. Revisa la del empaque."}</p>
           </section>
         )}
+        <div className="sheet-side">
+          {v !== "sin-datos" && <AdviceCard product={product} analysis={analysis} />}
+          {findings.length > 0 && (
+            <section className="findings">
+              <h3>Lo que debes saber</h3>
+              <ul>
+                {findings.map((f, i) => (
+                  <li key={i}>
+                    <strong>{f.title}</strong>
+                    <p>{f.detail}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {ingredients && (
+            <section>
+              <h3>Ingredientes</h3>
+              <p className="ingredients">{ingredients}</p>
+            </section>
+          )}
+        </div>
       </div>
 
       <p className="disclaimer">
-        Código de barras {item.id}. 
-        Productos y sellos tomados de las tiendas en línea (D1 publica los sellos del empaque). Las cifras vienen de Open Food Facts cuando el
-        producto está ahí. Los sellos "estimados" se infieren del tipo de producto y pueden no coincidir con el empaque. Imagen ilustrativa.
-        No reemplaza la orientación de un nutricionista o médico.
+        Código de barras {item.id}. Los productos vienen de las tiendas en línea y D1 publica los sellos del empaque. Las fotos y las cifras son de{" "}
+        <a href={`https://world.openfoodfacts.org/product/${item.id}`} target="_blank" rel="noreferrer">
+          Open Food Facts
+        </a>{" "}
+        y pueden tener errores: compáralas con el empaque. No reemplaza la orientación de un nutricionista o médico.
       </p>
-      </div>
     </article>
   );
 }
+
+const fromCatalog = ([kcal, sugar, sodium, sat, protein, fiber]: (number | null)[]): Nutriments => ({
+  "energy-kcal_100g": kcal ?? undefined,
+  sugars_100g: sugar ?? undefined,
+  sodium_100g: sodium ?? undefined,
+  "saturated-fat_100g": sat ?? undefined,
+  proteins_100g: protein ?? undefined,
+  fiber_100g: fiber ?? undefined,
+});

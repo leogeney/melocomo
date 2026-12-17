@@ -9,6 +9,9 @@ Analizador de productos empacados de Colombia. Buscas por nombre (filtra mientra
 - Por qué es dañino en exceso y qué % del máximo diario aporta (recomendaciones OMS, adulto).
 - Un veredicto: **Buena opción**, **De vez en cuando** o **Evitar**.
 - **Alternativas del mismo tipo** que sí son "buena opción", solo con datos reales (nunca con sellos estimados).
+- **Fotos reales** de Open Food Facts por código de barras (8.281 productos, más 1.546 con la foto de otra presentación). Sin foto, muestra la marca en letras.
+- **Cucharaditas de azúcar** del empaque completo, tabla nutricional, Nutri-Score y NOVA en 5.533 productos.
+- Ordena por menos azúcar, menos sodio o más proteína.
 - **Mi lista de mercado**, con un resumen de qué tan sano va el carrito. Se guarda en el navegador, sin cuenta.
 - Corrige errores de escritura ("choclate") y acepta marcas pegadas ("cocacola").
 - **Se instala en el celular y funciona sin internet** después de abrirla una vez.
@@ -85,11 +88,11 @@ Cada `git push` a `main` corre las pruebas y publica en GitHub Pages (`.github/w
 
 | Fuente de los sellos | Productos |
 |---|---|
-| Sellos del empaque (D1) | 425 |
-| Tabla nutricional (Open Food Facts) | 3.448 |
-| Natural / un ingrediente | 6.908 |
-| Estimado | 17.956 |
-| Sin datos | 10.450 |
+| Sellos del empaque (D1) | 426 |
+| Tabla nutricional (Open Food Facts) | 4.799 |
+| Natural / un ingrediente | 6.874 |
+| Estimado | 16.936 |
+| Sin datos | 10.152 |
 
 D1 publica los sellos de cada producto, pero en muchos deja todo en "No" por defecto (incluso en Snickers o Froot Loops), así que solo se usan cuando marca al menos un "Sí".
 Ara no tiene tienda en línea (solo ofertas en su app), por eso no está.
@@ -106,7 +109,7 @@ De dónde salen los sellos de cada producto (campo `src`):
 
 **Datos que se contradicen.** Open Food Facts es colaborativa y tiene fichas mal cargadas: una gaseosa o un energizante podían salir como "buena opción". Si el dato dice "sin sellos" pero ese tipo de producto casi siempre los lleva, la app no lo aprueba: muestra "Revisa el empaque" (campo `duda`, 435 productos). `npx tsx tools/revisarCatalogo.ts` repite esta revisión.
 
-Las imágenes son empaques ilustrados (SVG propio, `src/components/Pack.tsx`): la forma depende del tipo de producto y el color del nombre.
+Las fotos son reales y vienen de Open Food Facts (CC BY-SA). Se enlazan por código de barras (campo `f` del catálogo); las de la portada están en `src/assets/fotos` para que carguen al instante. `npx tsx tools/agregarFotos.ts` actualiza fotos y tablas nutricionales.
 
 ### Regenerar el catálogo
 
@@ -126,7 +129,8 @@ src/
   lib/advice.ts         Consejos: Gemini (Firebase AI Logic) o reglas como respaldo
   lib/catalog.ts        Catálogo: tipos, búsqueda local, veredicto por sellos
   lib/catalogBuild.ts   Arma el catálogo: limpia nombres, categorías, sellos estimados
-  components/Pack.tsx   Empaques ilustrados por tipo de producto
+  components/Photo.tsx  Foto real del producto, o la marca en letras si no hay
+  components/Home.tsx   Portada: muro de fotos, categorías, cambios y azúcar
   hooks/useAuth.ts      Login con Google
   hooks/useHistory.ts   Historial en Firestore: users/{uid}/history/{codigo}
   components/           CatalogBrowser, CatalogDetail, Scanner, ProductDetail, Seals, VerdictBadge

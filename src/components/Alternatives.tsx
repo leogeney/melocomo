@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { alternatives } from "../lib/alternatives";
 import type { Verdict } from "../lib/analyze";
 import { verdictFromSeals, type CatalogItem } from "../lib/catalog";
-import { Pack } from "./Pack";
+import { Photo } from "./Photo";
 import { VerdictBadge } from "./VerdictBadge";
 
 interface Props {
@@ -24,7 +24,7 @@ export function Alternatives({ item, verdict, items, onOpen }: Props) {
           <li key={it.id}>
             <button className="alt" onClick={() => onOpen(it)}>
               <span className="thumb">
-                <Pack name={it.n} category={it.c} size={44} />
+                <Photo item={it} />
               </span>
               <span className="alt-name">
                 <strong>{it.n}</strong>
